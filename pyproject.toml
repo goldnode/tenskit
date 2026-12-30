@@ -1,0 +1,22 @@
+# How the release workflow builds the program for each platform: maturin's `bin` bindings make a wheel holding the
+# compiled binary (on Linux in a manylinux container, so that it runs on old glibc), from which the archives and the
+# packages take the binary. The wheel is not published (.github/workflows/release.yml).
+[build-system]
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
+
+[project]
+name = "tenskit"
+dynamic = ["version"]
+description = "Command-line tools for looking into tensor files: GGUF, safetensors and Hugging Face model directories."
+readme = "README.md"
+requires-python = ">=3.8"
+license = "MIT OR Apache-2.0"
+# THIRD-PARTY-LICENSES.txt: the notices of the Rust crates compiled into the binary (tests/third_party.rs).
+license-files = ["LICENSE-MIT", "LICENSE-APACHE", "NOTICE.md", "THIRD-PARTY-LICENSES.txt"]
+
+[project.urls]
+Repository = "https://github.com/goldnode/tenskit"
+
+[tool.maturin]
+bindings = "bin"

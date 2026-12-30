@@ -1,0 +1,104 @@
+.TH TENSKIT\-CONFIG 1 "2026-12-29" "tenskit 0.5.0" "User Commands"
+.SH NAME
+tenskit\-config \- show or change the settings of tenskit
+.SH SYNOPSIS
+.B tenskit config
+.RB [ \-\-json ]
+.br
+.B tenskit config
+.I SETTING
+.RI [ VALUE ]
+.br
+.B tenskit config \-\-unset
+.I SETTING
+.SH DESCRIPTION
+Shows or changes what tenskit remembers between runs.
+.PP
+With no
+.IR SETTING ,
+all of them are shown, each with its value and the file it is kept in; a dash stands for one that is not set.
+With one, only its value is printed.
+With a
+.I VALUE
+as well, it is changed, and nothing is printed.
+.PP
+There is one setting:
+.TP
+.BR network " (" never ", " ask " or " always )
+Whether tenskit may go online, to read the start of a file at an address you give.
+.B never
+holds even when
+.B \-\-online
+is given;
+.B ask
+asks each time, and refuses where there is nobody to ask; and
+.B always
+goes ahead.
+When it is not set, tenskit asks each time.
+.IP
+.BR tenskit (1)
+says more under
+.BR "GOING ONLINE" .
+.SH OPTIONS
+.TP
+.B \-\-unset
+Take the setting out of the file, as if nothing had been decided.
+tenskit then asks each time.
+.TP
+.B \-\-json
+Print one JSON document.
+.BR tenskit\-output (7)
+describes it.
+.TP
+.BR \-h ", " \-\-help
+Show help: short with
+.BR \-h ,
+longer with
+.BR \-\-help .
+.TP
+.BR \-V ", " \-\-version
+Show the version.
+.SH EXIT STATUS
+.TP
+.B 0
+Done.
+.TP
+.B 1
+The setting asked for is not set.
+.TP
+.B 2
+An error: the file could not be understood or written, or the command line was wrong.
+.SH FILES
+.TP
+.I ~/.config/tenskit/config.toml
+The settings, one on each line, such as
+.BR "network = \(dqask\(dq" .
+If
+.B XDG_CONFIG_HOME
+is set, the file is in
+.I tenskit
+there; on Windows it is
+.IR %APPDATA%\etenskit\econfig.toml .
+.IP
+It can be changed with an editor.
+Comments stay when this command changes a setting.
+A file that cannot be understood is an error, and is never taken for one that decides nothing.
+.SH EXAMPLES
+Never go online, whatever a script asks for:
+.PP
+.RS
+.EX
+tenskit config network never
+.EE
+.RE
+.PP
+See what is set, and where:
+.PP
+.RS
+.EX
+tenskit config
+.EE
+.RE
+.SH SEE ALSO
+.BR tenskit (1),
+.BR tenskit\-output (7)

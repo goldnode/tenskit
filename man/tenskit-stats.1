@@ -1,0 +1,171 @@
+.TH TENSKIT\-STATS 1 "2026-12-28" "tenskit 0.5.0" "User Commands"
+.SH NAME
+tenskit\-stats \- print the smallest, largest and average value of each tensor
+.SH SYNOPSIS
+.B tenskit stats
+.RI [ OPTION ]...
+.I MODEL
+.RI [ PATTERN ]...
+.SH DESCRIPTION
+Reads the weights and prints a line for each tensor, in the order of the file.
+Quantized formats are unpacked first, so the figures are those of the values a program works with.
+.PP
+.I MODEL
+is a file, a Hugging Face model directory, the first part of a split model, or the name of a model on this machine.
+With a
+.IR PATTERN ,
+only tensors whose whole name matches it are read;
+.BR tenskit\-ls (1)
+describes patterns.
+.PP
+The columns are:
+.TP
+.BR NAME ", " TYPE
+The tensor and its number format.
+.TP
+.BR MIN ", " MAX
+The smallest and the largest value.
+.TP
+.B MEAN
+The average.
+.TP
+.B STD
+The standard deviation: how far the values lie from their average.
+.TP
+.B ZEROS
+The share of values that are zero.
+.TP
+.B BROKEN
+How many values are infinite or not numbers (NaN).
+The other figures leave them out.
+.TP
+.B COUNT
+With
+.BR \-f ,
+how many tensors the line stands for.
+.PP
+A dash stands where there is no figure, as for a tensor whose values are all broken, or are complex numbers.
+.PP
+These figures do not say whether a model is a good one.
+.B tenskit check \-\-data
+names values that cannot be right, and
+.B tenskit diff \-\-values
+measures how far two models are apart.
+.SH OPTIONS
+.TP
+.BR \-f ", " \-\-fold
+Show tensors of one format that differ only in the number of their layer as one line, with the figures of all of them
+together.
+.TP
+.BI \-\-sort " KEY"
+Sort by
+.B name
+(layer 2 before layer 10),
+.BR min ,
+.BR max ,
+.BR mean ,
+.BR std ,
+.B zeros
+or
+.BR broken ,
+the smallest first.
+.TP
+.BR \-r ", " \-\-reverse
+Reverse the order.
+.TP
+.BI \-\-blocks " LIST"
+Take only these layers, such as
+.BR 0\-3,31 .
+.TP
+.BI \-\-type " PATTERN"
+Take only tensors in these number formats, such as
+.BR 'Q4*' .
+Upper and lower case are the same, and it may be given more than once.
+.TP
+.BR \-E ", " \-\-regex
+Patterns are regular expressions, matched anywhere in the name.
+.TP
+.B \-\-single
+Read only the file given, not the other parts of a split model.
+.TP
+.BR \-v ", " \-\-verbose
+Show every warning, not only the first few.
+.TP
+.B \-\-json
+Print one JSON document.
+.BR tenskit\-output (7)
+describes it.
+.TP
+.B \-\-human
+Print three figures of each number, even in a pipe.
+.TP
+.B \-\-bytes
+Print every digit, even on a terminal.
+.TP
+.B \-\-table
+Lay the output out as on a terminal, even in a pipe.
+.TP
+.BI \-\-color= WHEN
+Use bold text
+.BR auto ,
+.B always
+or
+.BR never .
+.TP
+.BR \-q ", " \-\-quiet
+Print no results; only set the exit status.
+.TP
+.BR \-h ", " \-\-help
+Show help: short with
+.BR \-h ,
+longer with
+.BR \-\-help .
+.TP
+.BR \-V ", " \-\-version
+Show the version.
+.SH EXIT STATUS
+.TP
+.B 0
+Done.
+.TP
+.B 1
+No tensor matches.
+.TP
+.B 2
+An error: a file could not be read, or the command line was wrong.
+.SH EXAMPLES
+See the range of each kind of tensor:
+.PP
+.RS
+.EX
+tenskit stats \-\-fold model.gguf
+.EE
+.RE
+.PP
+Find the layers with the largest values, which are the hardest to quantize:
+.PP
+.RS
+.EX
+tenskit stats \-\-sort max \-r model.gguf 'blk.*.ffn_down.weight'
+.EE
+.RE
+.PP
+Find tensors with values above 65504, which F16 cannot hold:
+.PP
+.RS
+.EX
+tenskit stats model/ | awk \-F'\et' '$4 > 65504 || $3 < \-65504 { print $1 }'
+.EE
+.RE
+.SH NOTES
+The standard deviation is that of the values themselves: the sum of squares is divided by their number, as NumPy does, and
+not by one less, as PyTorch does unless told otherwise.
+.PP
+The figures are worked out in 64-bit floating point, and are the same in every run and on every number of threads.
+.SH SEE ALSO
+.BR tenskit (1),
+.BR tenskit\-cat (1),
+.BR tenskit\-check (1),
+.BR tenskit\-diff (1),
+.BR tenskit\-ls (1),
+.BR tenskit\-output (7)

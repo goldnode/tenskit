@@ -1,0 +1,3 @@
+# Text has Unix line endings on every system: the manual pages are read with them, and a test compares the pages with the
+# program's options.
+* text=auto eol=lf

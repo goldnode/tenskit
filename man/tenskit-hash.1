@@ -1,0 +1,156 @@
+.TH TENSKIT\-HASH 1 "2026-12-28" "tenskit 0.5.0" "User Commands"
+.SH NAME
+tenskit\-hash \- print a hash of each tensor
+.SH SYNOPSIS
+.B tenskit hash
+.RI [ OPTION ]...
+.I MODEL
+.RI [ PATTERN ]...
+.br
+.B tenskit hash \-c
+.I FILE MODEL
+.SH DESCRIPTION
+Prints a SHA-256 hash of each tensor with its name, laid out as by
+.BR sha256sum (1).
+.PP
+The hash covers the number format, the shape and the data.
+It does not change when the metadata does, when the tensors are put in another order, when the model is split or joined,
+or when it is moved between GGUF and safetensors with its names kept.
+So it answers whether two models have the same weights when the files differ, also when they are on two machines.
+.PP
+.I MODEL
+is a file, a Hugging Face model directory, the first part of a split model, or the name of a model on this machine.
+With a
+.IR PATTERN ,
+only tensors whose whole name matches it are hashed;
+.BR tenskit\-ls (1)
+describes patterns.
+.PP
+For the hash of a file as a whole, such as the one a site shows, use
+.BR sha256sum (1),
+or
+.BR "tenskit check \-\-sha256" .
+.SH OPTIONS
+.TP
+.B \-\-total
+Print one hash for all the tensors together, whatever their order.
+.TP
+.BR \-c ", " \-\-check " \fIFILE\fR"
+Compare the model with the hashes in
+.IR FILE ,
+printed earlier by this command.
+For each tensor listed it prints
+.BR OK ,
+.B FAILED
+or
+.BR MISSING .
+Tensors that are not listed are counted on standard error, and are no fault.
+If
+.I FILE
+is
+.BR \- ,
+standard input is read.
+.TP
+.BI \-\-blocks " LIST"
+Take only these layers, such as
+.BR 0\-3,31 .
+.TP
+.BI \-\-type " PATTERN"
+Take only tensors in these number formats, such as
+.BR 'Q4*' .
+Upper and lower case are the same, and it may be given more than once.
+.TP
+.BR \-E ", " \-\-regex
+Patterns are regular expressions, matched anywhere in the name.
+.TP
+.B \-\-single
+Read only the file given, not the other parts of a split model.
+.TP
+.BR \-v ", " \-\-verbose
+Show every warning, not only the first few.
+.TP
+.B \-\-json
+Print one JSON document.
+.BR tenskit\-output (7)
+describes it.
+.TP
+.BR \-q ", " \-\-quiet
+Print no results; only set the exit status.
+.TP
+.BR \-h ", " \-\-help
+Show help: short with
+.BR \-h ,
+longer with
+.BR \-\-help .
+.TP
+.BR \-V ", " \-\-version
+Show the version.
+.SH EXIT STATUS
+.TP
+.B 0
+Done; with
+.BR \-c ,
+every tensor listed is there and the same.
+.TP
+.B 1
+No tensor matches; with
+.BR \-c ,
+one is missing or differs.
+.TP
+.B 2
+An error: a file could not be read, or the command line was wrong.
+.SH EXAMPLES
+Keep the hashes, and compare another copy later:
+.PP
+.RS
+.EX
+tenskit hash model.gguf > model.hashes
+tenskit hash \-c model.hashes copy.gguf
+.EE
+.RE
+.PP
+See whether two models have the same weights:
+.PP
+.RS
+.EX
+tenskit hash \-\-total a.gguf
+tenskit hash \-\-total b.gguf
+.EE
+.RE
+.PP
+Find tensors that are stored twice under two names:
+.PP
+.RS
+.EX
+tenskit hash model.gguf | sort | uniq \-w 64 \-D
+.EE
+.RE
+.SH NOTES
+The hash of a tensor is the SHA-256 of its number format, a space, its shape as
+.B tenskit ls
+prints it, a line break, and its data as it is in the file.
+For a tensor of format F32 and shape 2x2 whose data is in a file:
+.PP
+.RS
+.EX
+printf 'F32 2x2\en' | cat \- data | sha256sum
+.EE
+.RE
+.PP
+The hash of all of them is that of the lines this command prints, sorted by name:
+.PP
+.RS
+.EX
+tenskit hash model.gguf | LC_ALL=C sort \-k 2 | sha256sum
+.EE
+.RE
+.PP
+In a name, a backslash is written as two, and a control character as an escape.
+.PP
+Later versions of tenskit give the same hashes.
+.SH SEE ALSO
+.BR tenskit (1),
+.BR tenskit\-check (1),
+.BR tenskit\-diff (1),
+.BR tenskit\-output (7),
+.BR sha256sum (1)

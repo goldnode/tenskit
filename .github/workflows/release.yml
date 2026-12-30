@@ -1,0 +1,230 @@
+# Each version tag pushed here (v0.1.0) is released: the program built once for each platform, tried there by its
+# own tests (tests/cli.rs), and a GitHub Release made of those same builds (titled "tenskit <version>", its text that
+# version's section of CHANGELOG.md), with an archive for each platform: the binary, the licences and
+# the README, and for Linux and macOS the short names, the manual pages and the completions.
+#
+# On Linux the same binary is also packaged as a .deb and an .rpm (packaging/), and each package is installed and tried in a
+# container of each distribution the package repository serves before anything is released. The Release carries SHA256SUMS
+# and a build attestation of every file: the package repository (packages.goldnode.org) publishes a release's packages only
+# when both check out, so the packages it serves are these, built here.
+#
+# The crate itself goes to crates.io from the maintainers' tools (`cargo install tenskit`), not from here. Nothing is
+# released unless every platform's build ran. A tag whose push made no run can be released by hand: Actions, "release",
+# "Run workflow", with the tag; with "publish" off, a run builds and tests every platform and stops there: a rehearsal, on
+# a branch, before tagging.
+#
+# Each platform is built once, by maturin into a wheel (on Linux in a manylinux container, so that the binary runs on old
+# glibc too), and the archive takes the binary out of that wheel; the wheel itself is not published. The Intel macOS build
+# is made on Apple silicon and run under Rosetta, in the same job as the Apple silicon one: GitHub has few macOS machines,
+# and a release waits for one of them, not two.
+name: release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The tag to release (v0.1.0). For a rehearsal, before the tag exists: main"
+        required: true
+      publish:
+        description: "Publish the Release; off for a rehearsal: build and test only"
+        type: boolean
+        default: true
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # deb: the packages' architecture; nfpm and nfpm_sha256: the nFPM build for this runner, and its checksum
+          - os: ubuntu-latest
+            target: x86_64
+            key: linux-x64
+            manylinux: auto
+            deb: amd64
+            nfpm: Linux_x86_64
+            nfpm_sha256: 6d7f9a28b2f397934403950fcbba83f598b08d02edbe79a0815b3b4897341750
+          - os: ubuntu-24.04-arm
+            target: aarch64
+            key: linux-arm64
+            manylinux: auto
+            deb: arm64
+            nfpm: Linux_arm64
+            nfpm_sha256: a9a75213763783b7669719e505474c748c5ad7dc66591a195619deb50f85c2f4
+          - { os: macos-latest, target: aarch64, key: darwin-arm64 }
+          - { os: windows-latest, target: x64, key: win32-x64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - name: the toolchain rust-toolchain.toml names
+        id: toolchain
+        run: echo "channel=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
+      - uses: PyO3/maturin-action@v1
+        with:
+          target: ${{ matrix.target }}
+          manylinux: ${{ matrix.manylinux }}
+          rust-toolchain: ${{ steps.toolchain.outputs.channel }}
+          args: --release --out dist
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: the Intel macOS build
+        if: runner.os == 'macOS'
+        uses: PyO3/maturin-action@v1
+        with:
+          target: x86_64
+          rust-toolchain: ${{ steps.toolchain.outputs.channel }}
+          args: --release --out dist-darwin-x64
+      - name: the binary, out of the wheel
+        run: |
+          python tools/wheel_binary.py dist/*.whl bin
+          if [ -d dist-darwin-x64 ]; then python tools/wheel_binary.py dist-darwin-x64/*.whl bin-darwin-x64; fi
+      - name: tried by the program's own tests
+        run: |
+          exe="$PWD/bin/tenskit"
+          if [ -f bin/tenskit.exe ]; then exe="$(cygpath -m "$PWD/bin/tenskit.exe")"; fi
+          "$exe" --version
+          TENSKIT="$exe" cargo test --test cli
+      # Not a reason to stop a release: GitHub's Macs are Apple silicon, and may come without Rosetta.
+      - name: the Intel macOS build tried on it
+        if: runner.os == 'macOS'
+        continue-on-error: true
+        run: |
+          file bin-darwin-x64/tenskit
+          TENSKIT="$PWD/bin-darwin-x64/tenskit" cargo test --test cli
+      - name: the archive
+        id: archive
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+          mkdir -p archives
+          pack() { # the platform's key, and the folder its binary is in
+            dir="tenskit-$version-$1"
+            mkdir -p "$dir"
+            cp "$2"/* LICENSE-MIT LICENSE-APACHE NOTICE.md THIRD-PARTY-LICENSES.txt README.md "$dir/"
+            if [ "$1" != win32-x64 ]; then
+              # As `make install` has them. The completions are the same whichever build prints them.
+              make -s install PREFIX="installed-$1" BUILT=bin/tenskit
+              for name in tenscheck tensdiff tensinfo tensls; do ln -s tenskit "$dir/$name"; done
+              cp -R "installed-$1/share/man" "$dir/man"
+              mkdir "$dir/completions"
+              cp "installed-$1/share/bash-completion/completions/tenskit" "$dir/completions/tenskit.bash"
+              cp "installed-$1/share/zsh/site-functions/_tenskit" "$dir/completions/_tenskit"
+              cp "installed-$1/share/fish/vendor_completions.d/tenskit.fish" "$dir/completions/tenskit.fish"
+            fi
+            if [ "$1" = win32-x64 ]; then
+              7z a -tzip "archives/$dir.zip" "$dir" > /dev/null
+            else
+              tar -czf "archives/$dir.tar.gz" "$dir"
+            fi
+          }
+          pack "${{ matrix.key }}" bin
+          if [ -d bin-darwin-x64 ]; then
+            # Not a second copy of the Apple silicon binary under the Intel name.
+            [ "$(lipo -archs bin-darwin-x64/tenskit)" = x86_64 ]
+            pack darwin-x64 bin-darwin-x64
+          fi
+          ls archives
+      - name: nFPM, for the Linux packages
+        if: runner.os == 'Linux'
+        env:
+          NFPM_VERSION: "2.48.0"
+          ASSET: nfpm_2.48.0_${{ matrix.nfpm }}.tar.gz
+          SHA256: ${{ matrix.nfpm_sha256 }}
+        run: |
+          curl -fsSLO "https://github.com/goreleaser/nfpm/releases/download/v$NFPM_VERSION/$ASSET"
+          echo "$SHA256  $ASSET" | sha256sum -c -
+          tar -xzf "$ASSET" -C "$RUNNER_TEMP" nfpm
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+          rm "$ASSET"
+      - name: the Linux packages, of the archive's binary
+        if: runner.os == 'Linux'
+        run: bash packaging/package.sh ${{ matrix.deb }} bin/tenskit archives
+      - uses: actions/upload-artifact@v4
+        with:
+          name: archive-${{ matrix.key }}
+          path: archives
+  smoke:
+    name: install on ${{ matrix.image }} (${{ matrix.os }})
+    needs: [build]
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+        image:
+          - debian:12
+          - debian:13
+          - ubuntu:22.04
+          - ubuntu:24.04
+          - ubuntu:26.04
+          - registry.access.redhat.com/ubi8/ubi
+          - registry.access.redhat.com/ubi9/ubi
+          - registry.access.redhat.com/ubi10/ubi
+          - fedora:latest
+          - opensuse/leap:16.0
+          - opensuse/tumbleweed:latest
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: "archive-linux-*"
+          path: dist
+          merge-multiple: true
+      - name: install and run
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: docker run --rm -v "$PWD:/src:ro" -w /src "$IMAGE" sh packaging/smoke-test.sh dist
+  release:
+    needs: [build, smoke]
+    if: github.event_name == 'push' || inputs.publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: "archive-*"
+          path: files
+          merge-multiple: true
+      - name: SHA256SUMS, of every file
+        working-directory: files
+        run: sha256sum * > SHA256SUMS
+      - name: the build attestation, of every file SHA256SUMS lists
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: files/SHA256SUMS
+      - name: the Release, from CHANGELOG.md, with the files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          version=${TAG#v}
+          awk -v v="## $version" '$0 == v {on = 1; next} /^## / {on = 0} on' CHANGELOG.md | sed -e '/./,$!d' > "$RUNNER_TEMP/notes.md"
+          if [ ! -s "$RUNNER_TEMP/notes.md" ]; then
+            echo "CHANGELOG.md has no section \"## $version\"" >&2
+            exit 1
+          fi
+          ls files
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" files/* --clobber
+          else
+            gh release create "$TAG" --verify-tag --title "tenskit $version" --notes-file "$RUNNER_TEMP/notes.md" files/*
+          fi

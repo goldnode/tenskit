@@ -1,0 +1,302 @@
+.TH TENSKIT\-OUTPUT 7 "2026-12-28" "tenskit 0.5.0" "Miscellaneous"
+.SH NAME
+tenskit\-output \- the output of tenskit, for people who write scripts
+.SH DESCRIPTION
+.B tenskit
+writes for a person on a terminal, and for a program in a pipe or a file.
+Results go to standard output; warnings and errors go to standard error, each beginning with
+.BR "tenskit: " .
+.SH TEXT
+In a pipe or a file there is one item on each line, with a tab between columns and no heading.
+Sizes are in bytes and counts are exact.
+A control character in a name or a value is written as an escape, so a tab is always the end of a column.
+.PP
+On a terminal, or with
+.BR \-\-table ,
+there is a heading and columns are lined up with spaces.
+Sizes are in units of 1024
+.RB ( KiB ,
+.BR MiB ,
+.BR GiB )
+and counts in units of 1000
+.RB ( K ,
+.BR M ,
+.BR B ).
+.B \-\-bytes
+and
+.B \-\-human
+choose exact or readable sizes and counts in either case.
+.PP
+The columns, in order:
+.TP
+.B tenskit ls
+name, type, shape, size; with
+.BR \-l ,
+also params, bits, offset, and file if the model is split; with
+.BR \-f ,
+the count last, and no offset.
+.TP
+.B tenskit info \-1
+model, architecture, params, type, bits, size.
+A dash stands for what the model does not say.
+.TP
+.B tenskit get
+key, type, value.
+.TP
+.B tenskit diff
+After a first line that is a sentence: the sign,
+.B key
+or
+.BR tensor ,
+name, A, B.
+With
+.BR \-\-values :
+the sign, name, A, B, error as a fraction, largest difference.
+With
+.BR \-f ,
+the count last.
+.TP
+.B tenskit hash
+The hash, two spaces, and the name, as
+.BR sha256sum (1)
+has them.
+.TP
+.B tenskit stats
+name, type, min, max, mean, std, zeros as a fraction, broken; with
+.BR \-f ,
+the count last.
+A dash stands where there is no figure.
+.TP
+.B tenskit cat
+The values of a row, on one line.
+.TP
+.B tenskit config
+setting, value, file.
+A dash stands for a setting that is not set.
+.PP
+Columns may be added at the end in later versions.
+.B tenskit ls \-\-columns
+gives exactly the ones named.
+.SH JSON
+.B \-\-json
+prints one document, an object with the number of its format in
+.BR format ,
+which is 1.
+Fields may be added without a new number.
+A field that is renamed or removed, or whose meaning changes, gets one.
+.PP
+A field the model does not say is
+.BR null .
+JSON has no infinity and no NaN, so those are given as text.
+.TP
+.B tenskit info
+.B models
+is a list with an object for each model:
+.BR path ,
+.B kind
+.RB ( gguf ,
+.B safetensors
+or
+.BR directory ),
+.B version
+of the format,
+.BR files ,
+.BR file_bytes ,
+.BR name ,
+.BR architecture ,
+.BR layers ,
+.BR context_length ,
+.BR tokenizer ,
+.BR vocabulary ,
+.BR tensors ,
+.BR params ,
+.BR tensor_bytes ,
+.BR bits_per_weight ,
+.BR types ,
+.BR file_type ,
+.BR packed_with ,
+.BR importance_matrix ,
+.BR chat_templates ,
+.B license
+and
+.BR warnings .
+Each of the
+.B types
+has
+.BR type ,
+.BR tensors ,
+.BR params ,
+.B bytes
+and
+.BR quantized .
+With
+.BR \-m ,
+.B metadata
+holds every key with its value.
+.TP
+.B tenskit ls
+.B model
+is the path, and
+.B tensors
+a list of objects with
+.BR name ,
+.BR type ,
+.BR shape ,
+.BR params ,
+.BR bytes ,
+.B offset
+and
+.BR file .
+.B bytes
+is
+.B null
+for a number format whose size is not known, and so are
+.B bytes
+of its type and
+.B tensor_bytes
+in
+.BR "tenskit info" .
+.TP
+.B tenskit get
+.B model
+is the path, and
+.B metadata
+an object with the keys asked for.
+With
+.BR \-\-chat\-template ,
+there are
+.B name
+and
+.B chat_template
+instead.
+.TP
+.B tenskit check
+.B files
+is a list with an object for each file:
+.BR path ,
+.BR ok ,
+.BR weights_read ,
+.B contents_compared
+and
+.BR findings ,
+each with
+.B level
+.RB ( error
+or
+.BR warning ),
+.B rule
+and
+.BR text .
+With
+.BR \-\-json ,
+every finding is given.
+.TP
+.B tenskit diff
+.B a
+and
+.B b
+are the paths,
+.B same
+is true or false,
+.B verdict
+is the first line of the text, and
+.B compared
+says what was looked at:
+.BR header ,
+.B contents
+or
+.BR values .
+.B metadata
+and
+.B tensors
+are lists of the differences, each with
+.B change
+.RB ( added ,
+.B removed
+or
+.BR changed ),
+.B key
+or
+.BR name ,
+.B a
+and
+.BR b .
+With
+.BR \-\-values ,
+tensors that could be compared also have
+.BR error ,
+.BR max_difference ,
+.B cosine
+(the cosine similarity) and
+.B not_comparable
+(how many places have a number on one side only).
+.B tensors_the_same
+is a count.
+.B matched_as
+is the architecture when a Hugging Face model was matched with a GGUF file, or
+.BR null ,
+and
+.B left_out
+lists the tensors that were then not compared.
+.TP
+.B tenskit hash
+.B model
+is the path,
+.B total
+the hash of all the tensors, and
+.B tensors
+a list of objects with
+.B name
+and
+.BR sha256 .
+.TP
+.B tenskit stats
+.B model
+is the path, and
+.B tensors
+a list of objects with
+.BR name ,
+.BR type ,
+.BR shape ,
+.BR params ,
+.BR min ,
+.BR max ,
+.BR mean ,
+.BR std ,
+and the counts
+.BR zeros ,
+.B nan
+and
+.BR infinite .
+.PP
+.B tenskit cat
+has no JSON output;
+.B \-\-npy
+writes a file that holds the format and the shape too.
+.SH EXAMPLES
+Add up the bytes in each number format:
+.PP
+.RS
+.EX
+tenskit ls model.gguf | awk \-F'\et' '{ n[$2] += $4 } END { for (t in n) print t, n[t] }'
+.EE
+.RE
+.PP
+List the models in a folder that have no chat template:
+.PP
+.RS
+.EX
+tenskit info \-\-json *.gguf | jq \-r '.models[] | select(.chat_templates == []) | .path'
+.EE
+.RE
+.SH SEE ALSO
+.BR tenskit (1),
+.BR tenskit\-info (1),
+.BR tenskit\-ls (1),
+.BR tenskit\-get (1),
+.BR tenskit\-check (1),
+.BR tenskit\-diff (1),
+.BR tenskit\-hash (1),
+.BR tenskit\-stats (1),
+.BR tenskit\-cat (1),
+.BR jq (1)

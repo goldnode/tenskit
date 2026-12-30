@@ -1,0 +1,288 @@
+.TH TENSKIT\-DIFF 1 "2026-12-28" "tenskit 0.5.0" "User Commands"
+.SH NAME
+tenskit\-diff, tensdiff \- say what differs between two models
+.SH SYNOPSIS
+.B tenskit diff
+.RI [ OPTION ]...
+.I A B
+.RI [ PATTERN ]...
+.SH DESCRIPTION
+Compares two models: their metadata, their tensors and their weights.
+.I A
+and
+.I B
+are each a file, a Hugging Face model directory, the first part of a split model, or the name of a model on this machine.
+.BR tenskit (1)
+says more under
+.BR "NAMING A MODEL" .
+.PP
+The first line says in words how they differ.
+A line follows for each difference:
+.B +
+is only in
+.IR B ,
+.B \-
+is only in
+.IR A ,
+and
+.B ~
+is in both but not the same.
+.PP
+With a
+.IR PATTERN ,
+only tensors whose whole name matches it are compared, and no metadata.
+Quote it, so that the shell leaves it alone.
+.BR tenskit\-ls (1)
+describes patterns.
+.PP
+A Hugging Face model can be compared with its conversion to GGUF, whose tensors have other names; see
+.B HUGGING FACE AND GGUF
+below.
+.PP
+Tensors of the same number format are compared byte for byte, which reads both files whole unless they differ early.
+.B \-\-header
+is for when that takes too long.
+.SH OPTIONS
+.TP
+.B \-\-header
+Compare names, number formats, shapes and metadata only.
+The weights are not read, so two models that differ only in their weights are not told apart; the first line says so.
+Nor do they have to be there: a file whose download stopped can be compared this way.
+.TP
+.B \-\-values
+Show how far apart the numbers are.
+Quantized tensors are unpacked first, so an F16 model can be compared with a Q4_K one.
+Metadata is not compared.
+.TP
+.BI \-\-tolerance " X"
+With
+.BR \-\-values ,
+count tensors whose error is at most
+.I X
+as the same, whatever their number formats.
+.I X
+is a fraction:
+.B 0.01
+is one per cent.
+.TP
+.BI \-\-sort " KEY"
+Order the tensors by
+.BR name ,
+.B error
+or
+.BR max ,
+the largest difference; the smallest first.
+The last two need
+.BR \-\-values .
+.TP
+.BR \-r ", " \-\-reverse
+Reverse the order.
+.TP
+.BR \-f ", " \-\-fold
+Show layers that differ in the same way as one line, with a count.
+The error is then that of all of them together.
+.TP
+.BI \-\-ignore\-key " PATTERN"
+Leave out metadata keys that match.
+It may be given more than once.
+.TP
+.BI \-\-blocks " LIST"
+Take only these layers, such as
+.BR 0\-3,31 .
+.TP
+.BI \-\-type " PATTERN"
+Take only tensors in these number formats, such as
+.BR 'Q4*' .
+Upper and lower case are the same, and it may be given more than once.
+.TP
+.BR \-E ", " \-\-regex
+Patterns are regular expressions, matched anywhere in the name.
+.TP
+.B \-\-single
+Read only the file given, not the other parts of a split model.
+.TP
+.B \-\-online
+Allow going online for this run, to read the start of a file at an address.
+It does not overrule the setting
+.BR never .
+.TP
+.B \-\-offline
+Do not go online in this run.
+.BR tenskit (1)
+says more under
+.BR "GOING ONLINE" .
+.TP
+.BR \-v ", " \-\-verbose
+Show every warning, not only the first few.
+.TP
+.B \-\-json
+Print one JSON document.
+.BR tenskit\-output (7)
+describes it.
+.TP
+.B \-\-human
+Print readable sizes and numbers, such as
+.BR 8.10% ,
+even in a pipe.
+.TP
+.B \-\-bytes
+Print exact sizes and numbers, even on a terminal.
+.TP
+.B \-\-table
+Lay the output out as on a terminal, even in a pipe.
+Useful with
+.BR less (1).
+.TP
+.BI \-\-color= WHEN
+Use bold text
+.BR auto ,
+.B always
+or
+.BR never .
+With
+.BR auto ,
+the default, it is used on a terminal unless
+.B NO_COLOR
+is set.
+.TP
+.BR \-q ", " \-\-quiet
+Print no results; only set the exit status.
+.TP
+.BR \-h ", " \-\-help
+Show help: short with
+.BR \-h ,
+longer with
+.BR \-\-help .
+.TP
+.BR \-V ", " \-\-version
+Show the version.
+.SH HUGGING FACE AND GGUF
+A conversion to GGUF renames the tensors, and changes some of them without changing the model.
+When one of
+.I A
+and
+.I B
+is a GGUF file and the other is a Hugging Face directory or safetensors file, the tensors are matched by their GGUF names,
+which is what is printed and what a
+.I PATTERN
+is matched with.
+What a conversion does to the weights is allowed for: rows that it puts in another order, what it adds to the norms of some
+models, and tensors that it puts together or takes apart, such as the experts of a layer.
+.PP
+This works for models whose architecture in GGUF is
+.BR llama ,
+.BR qwen2 ,
+.BR qwen3 ,
+.BR qwen3moe ,
+.BR qwen3vl ,
+.BR qwen35 ,
+.BR qwen35moe ,
+.BR gemma3 ,
+.BR gemma4 ,
+.BR phi3 ,
+.B lfm2
+or
+.BR lfm2moe ,
+and not for Hugging Face models that are quantized already.
+Tensors that only one of the two has by design are left out, and said so: the parts of a model for pictures and sound, which
+GGUF keeps in a file of its own, layers that guess at the words to come (MTP) if the GGUF file has none, and tables that a conversion works out.
+.PP
+To see whether a GGUF file was made from a model, use
+.B \-\-values
+and look at the norms, such as
+.BR blk.0.attn_norm.weight .
+They are not quantized, so in a conversion of that model their error is 0 or next to it, whatever the format of the rest.
+As a guide, the error of the other tensors is then below 0.1% for F16, about 1% for Q8_0, 2% for Q6_K, 4% for Q5_K and 8%
+for Q4_K.
+More than that means other weights, or weights that were changed before the conversion.
+.SH EXIT STATUS
+.TP
+.B 0
+What was compared is the same.
+.TP
+.B 1
+It differs.
+With
+.B \-\-values
+too, another number format is a difference unless
+.B \-\-tolerance
+is given.
+.TP
+.B 2
+The comparison could not be made.
+.SH EXAMPLES
+See what changed between two versions of a model:
+.PP
+.RS
+.EX
+tenskit diff old.gguf new.gguf
+.EE
+.RE
+.PP
+See which kinds of tensor quantizing changed most:
+.PP
+.RS
+.EX
+tenskit diff \-\-values \-\-fold \-\-sort error \-r f16.gguf q4.gguf
+.EE
+.RE
+.PP
+See which layers a fine-tune changed:
+.PP
+.RS
+.EX
+tenskit diff \-\-fold base/ tuned/
+.EE
+.RE
+.PP
+See whether a GGUF file was made from this model:
+.PP
+.RS
+.EX
+tenskit diff \-\-values \-\-fold model/ model\-Q4_K_M.gguf
+tenskit diff \-\-values \-\-tolerance 0.0001 model/ model\-Q4_K_M.gguf '*norm.weight'
+.EE
+.RE
+.PP
+Stop a script unless a conversion kept every tensor to within 0.1 per cent:
+.PP
+.RS
+.EX
+tenskit diff \-q \-\-values \-\-tolerance 0.001 before.safetensors after.safetensors || exit 1
+.EE
+.RE
+.PP
+See how two chat templates differ, once this command has said that they do:
+.PP
+.RS
+.EX
+diff <(tenskit get \-\-chat\-template old.gguf) <(tenskit get \-\-chat\-template new.gguf)
+.EE
+.RE
+.SH NOTES
+The error is the root-mean-square of the difference, divided by the root-mean-square of the tensor in
+.IR A .
+It is infinite where one side has a number and the other has none (NaN).
+.PP
+A small error does not prove that two models answer alike, nor a large one that a model is bad.
+.PP
+Models that are the same here need not be the same files: the order of tensors and keys, and how a model is split, are not
+compared.
+For that there is
+.BR cmp (1).
+.PP
+Two Hugging Face models whose tensors have the same names but for a
+.B model.
+in front are matched all the same.
+.PP
+Complex numbers (C64) are compared byte for byte, and
+.B \-\-values
+shows no error for them.
+.SH SEE ALSO
+.BR tenskit (1),
+.BR tenskit\-check (1),
+.BR tenskit\-hash (1),
+.BR tenskit\-ls (1),
+.BR tenskit\-output (7),
+.BR cmp (1),
+.BR diff (1)

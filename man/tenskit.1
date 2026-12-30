@@ -1,0 +1,289 @@
+.TH TENSKIT 1 "2026-12-30" "tenskit 0.5.0" "User Commands"
+.SH NAME
+tenskit \- look into tensor files
+.SH SYNOPSIS
+.B tenskit info
+.RI [ OPTION ]...
+.IR MODEL ...
+.br
+.B tenskit ls
+.RI [ OPTION ]...
+.I MODEL
+.RI [ PATTERN ]...
+.br
+.B tenskit get
+.RI [ OPTION ]...
+.I MODEL
+.RI [ KEY ]...
+.br
+.B tenskit recipe
+.RI [ OPTION ]...
+.I MODEL
+.br
+.B tenskit check
+.RI [ OPTION ]...
+.IR MODEL ...
+.br
+.B tenskit diff
+.RI [ OPTION ]...
+.I A B
+.RI [ PATTERN ]...
+.br
+.B tenskit hash
+.RI [ OPTION ]...
+.I MODEL
+.RI [ PATTERN ]...
+.br
+.B tenskit stats
+.RI [ OPTION ]...
+.I MODEL
+.RI [ PATTERN ]...
+.br
+.B tenskit cat
+.RI [ OPTION ]...
+.I MODEL TENSOR
+.br
+.B tenskit config
+.RI [ SETTING " [" VALUE ]]
+.br
+.B tenskit completions
+.I SHELL
+.br
+.B tenskit help
+.RI [ COMMAND ]
+.SH DESCRIPTION
+Shows what is in the files language models come in: GGUF files, safetensors files and Hugging Face model directories.
+.PP
+Only the start of each file is read, where its contents are listed.
+So a very large model takes no longer to look at than a small one with as many tensors.
+Only
+.BR "tenskit diff" ,
+.BR "tenskit hash" ,
+.BR "tenskit stats" ,
+.B tenskit cat
+and some options of
+.B tenskit check
+read the weights, a piece at a time, so a model can be larger than memory.
+No model file is ever changed.
+tenskit goes online only for an address you give, and only if you agree.
+.SH COMMANDS
+.TP
+.BR "tenskit info" ", " tensinfo
+Say what a model is: its size, architecture, number formats, tokenizer and chat template.
+.TP
+.BR "tenskit ls" ", " tensls
+List a model's tensors.
+.TP
+.B tenskit get
+Print a metadata value, or the chat template.
+.TP
+.B tenskit recipe
+Print the mix of number formats in a GGUF file.
+.TP
+.BR "tenskit check" ", " tenscheck
+Say whether files are sound: whole, well formed, and as downloaded.
+.TP
+.BR "tenskit diff" ", " tensdiff
+Say what differs between two models, and by how much.
+.TP
+.B tenskit hash
+Print a hash of each tensor, which stays the same when the metadata changes.
+.TP
+.B tenskit stats
+Print the smallest, largest and average value of each tensor.
+.TP
+.B tenskit cat
+Print the values of a tensor, or hand them to another program.
+.TP
+.B tenskit config
+Show or change what tenskit remembers between runs.
+.TP
+.BI "tenskit completions " SHELL
+Print a completion script for
+.BR bash ,
+.BR elvish ,
+.BR fish ,
+.B powershell
+or
+.BR zsh .
+.TP
+.BI "tenskit help " COMMAND
+Show the manual page of a command.
+.SH OPTIONS
+Each command's page lists its options.
+.B \-h
+gives a line for each, and
+.B \-\-help
+explains more.
+.SH NAMING A MODEL
+A
+.I MODEL
+is one of these:
+.TP
+.B A file
+Its kind is told by its contents, not by its name.
+Given the first part of a split model, such as
+.IR model\-00001\-of\-00003.gguf ,
+the other parts are found beside it and read as one model.
+.TP
+.B A directory
+A Hugging Face model directory, which has a
+.I config.json
+and safetensors files.
+Its
+.I .safetensors.index.json
+file may be given instead.
+.TP
+.B A name
+When there is no such file, the models on this machine are searched: the Hugging Face cache, and the other places
+programs keep models in.
+.B ORG/NAME
+names a repository, and
+.B ORG/NAME:Q8_0
+one of its files.
+Otherwise it is one or more words, and the model whose name has them all is taken; if there are several, they are listed.
+A name is only looked for on this machine.
+.TP
+.B An address
+A file on a web site, of which only the start is read:
+.B hf://ORG/NAME/FILE
+or
+.B hf://ORG/NAME@REVISION/FILE
+for one on Hugging Face, or an
+.B https
+address.
+The address of the page Hugging Face shows about a file will do too.
+.IP
+.BR "tenskit info" ,
+.BR ls ,
+.BR get ,
+.B recipe
+and
+.B diff \-\-header
+take one; the other commands need the whole file.
+.SH GOING ONLINE
+Nothing is sent before you have agreed.
+When you give an address, tenskit says which file it would read from which site, and asks:
+.TP
+.B y
+Yes, this time.
+It asks again next time.
+.TP
+.B n
+No, not this time.
+It asks again next time.
+Enter is the same.
+.TP
+.B a
+Always, and do not ask again.
+.TP
+.B v
+Never, and do not ask again.
+.PP
+The last two are kept as the setting
+.BR network ,
+which
+.BR tenskit\-config (1)
+shows and changes.
+.PP
+The site sees your network address and which file you asked for, as it does for a browser.
+Hugging Face keeps files on other servers and sends tenskit on to them, so they see the same.
+Only the header is fetched, which is from a few hundred KB to some 20 MB.
+.PP
+A file that needs an account, or whose terms have to be accepted first, cannot be read.
+Of a split model only the part at the address is shown, with a warning that says so.
+.PP
+Where there is nobody to ask, as in a script, the answer is no unless the setting is
+.BR always .
+.B \-\-online
+allows it for one run, and
+.B \-\-offline
+refuses it for one.
+The setting
+.B never
+holds whatever else is given.
+.SH OUTPUT
+On a terminal, columns are lined up under a heading and sizes are readable.
+In a pipe or a file there is a tab between columns, no heading, and numbers are exact.
+.B \-\-json
+prints one JSON document.
+.BR tenskit\-output (7)
+describes all three.
+.PP
+Names and text from a model file are shown with control characters written as escapes, such as
+.BR \en ,
+so that a file cannot send commands to the terminal.
+.SH EXIT STATUS
+.TP
+.B 0
+Done.
+.TP
+.B 1
+The answer is no: there is no such tensor, key or chat template, a file is not sound, or two models differ.
+.TP
+.B 2
+An error: a file could not be read, or the command line was wrong.
+.SH ENVIRONMENT
+.TP
+.B NO_COLOR
+If set and not empty, no bold text is used unless
+.B \-\-color=always
+is given.
+.TP
+.BR HTTPS_PROXY ", " ALL_PROXY
+The proxy to go online through, such as
+.BR http://proxy.example:3128 .
+.SH FILES
+.TP
+.I ~/.config/tenskit/config.toml
+The settings, which
+.BR tenskit\-config (1)
+describes.
+.SH EXAMPLES
+See what is in a folder of models:
+.PP
+.RS
+.EX
+tenskit info \-1 *.gguf
+.EE
+.RE
+.PP
+See what a file on Hugging Face is, before downloading it:
+.PP
+.RS
+.EX
+tenskit info hf://ORG/NAME/FILE
+.EE
+.RE
+.PP
+See how a model's layers are made up, a page at a time:
+.PP
+.RS
+.EX
+tenskit ls \-\-fold \-\-table model.gguf | less
+.EE
+.RE
+.PP
+Turn on completion in bash for this session:
+.PP
+.RS
+.EX
+source <(tenskit completions bash)
+.EE
+.RE
+.SH REPORTING BUGS
+https://github.com/goldnode/tenskit/issues
+.SH SEE ALSO
+.BR tenskit\-info (1),
+.BR tenskit\-ls (1),
+.BR tenskit\-get (1),
+.BR tenskit\-recipe (1),
+.BR tenskit\-check (1),
+.BR tenskit\-diff (1),
+.BR tenskit\-hash (1),
+.BR tenskit\-stats (1),
+.BR tenskit\-cat (1),
+.BR tenskit\-config (1),
+.BR tenskit\-checks (7),
+.BR tenskit\-recipe (5),
+.BR tenskit\-output (7)

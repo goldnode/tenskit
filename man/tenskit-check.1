@@ -1,0 +1,187 @@
+.TH TENSKIT\-CHECK 1 "2026-12-28" "tenskit 0.5.0" "User Commands"
+.SH NAME
+tenskit\-check, tenscheck \- say whether model files are sound
+.SH SYNOPSIS
+.B tenskit check
+.RI [ OPTION ]...
+.IR MODEL ...
+.br
+.B tenskit check \-\-explain
+.I RULE
+.SH DESCRIPTION
+Says whether files are whole and well formed and, with
+.BR \-\-hash ,
+whether their contents are the ones that were downloaded.
+It is the first thing to try when a model does not load.
+.PP
+For each file it prints
+.PP
+.RS
+.EX
+FILE: ok
+FILE: error: RULE: what is wrong
+FILE: warning: RULE: what is odd
+.EE
+.RE
+.PP
+An error is something other programs may refuse the file for; a warning is something most of them do not mind.
+Faults are listed together where they can be found in one reading.
+.PP
+.I MODEL
+is a file, a Hugging Face model directory, the first part of a split model, or the name of a model on this machine.
+.BR tenskit (1)
+says more under
+.BR "NAMING A MODEL" .
+All the parts of a split model are checked, and that they fit together.
+In a directory every weight file is checked, and the index and the settings files too.
+.PP
+.B Only the start of each file is read unless \-\-data, \-\-hash or \-\-sha256 is given.
+A file that was cut off is found that way, and damage in the middle of the weights is not.
+.SH OPTIONS
+.TP
+.B \-\-data
+Read all the weights, and look for what no weight should be: values that are not numbers (NaN) or are infinite, matrices
+with the same value everywhere, and long runs of zeros, which a download leaves where a piece is missing.
+It needs no recorded hash, but it cannot see every kind of damage.
+The same value everywhere and runs of zeros are warnings, since some models have them on purpose;
+.B \-\-strict
+makes them count.
+.TP
+.B \-\-hash
+Read each file whole and compare it with the hash recorded when it was downloaded.
+It is found, without a network, for files in the Hugging Face cache, for those fetched with
+.BR "hf download \-\-local\-dir" ,
+and for Ollama's.
+A file with no recorded hash gets a warning.
+.TP
+.BI \-\-sha256 " HEX"
+Read the file whole and compare it with this SHA-256, such as the one shown on the site it came from.
+For one file.
+.TP
+.BR \-a ", " \-\-all
+Both
+.B \-\-data
+and
+.BR \-\-hash .
+.TP
+.B \-\-strict
+Count warnings as faults in the exit status.
+.TP
+.B \-\-single
+Check only the file given, not the other parts of a split model.
+.TP
+.BR \-v ", " \-\-verbose
+Show every fault.
+Without it, only the first three of each rule are shown for a file.
+.TP
+.BI \-\-explain " RULE"
+Say what a rule means and what to do about it.
+.BR tenskit\-checks (7)
+lists them all.
+.TP
+.B \-\-json
+Print one JSON document.
+.BR tenskit\-output (7)
+describes it.
+.TP
+.B \-\-human
+Print readable sizes, such as
+.BR "762 MiB" ,
+even in a pipe.
+.TP
+.B \-\-bytes
+Print exact sizes, even on a terminal.
+.TP
+.B \-\-table
+Lay the output out as on a terminal, even in a pipe.
+Useful with
+.BR less (1).
+.TP
+.BI \-\-color= WHEN
+Use bold text
+.BR auto ,
+.B always
+or
+.BR never .
+With
+.BR auto ,
+the default, it is used on a terminal unless
+.B NO_COLOR
+is set.
+.TP
+.BR \-q ", " \-\-quiet
+Print no results; only set the exit status.
+.TP
+.BR \-h ", " \-\-help
+Show help: short with
+.BR \-h ,
+longer with
+.BR \-\-help .
+.TP
+.BR \-V ", " \-\-version
+Show the version.
+.SH EXIT STATUS
+.TP
+.B 0
+No fault was found.
+There may be warnings.
+.TP
+.B 1
+A fault was found.
+.TP
+.B 2
+Something could not be checked: there is no such file, or its kind is not supported.
+.SH EXAMPLES
+Find the broken files in a folder:
+.PP
+.RS
+.EX
+tenskit check *.gguf | grep \-v ': ok$'
+.EE
+.RE
+.PP
+Make sure that a model is what was downloaded, tokenizer and all:
+.PP
+.RS
+.EX
+tenskit check \-\-hash Qwen/Qwen3\-0.6B
+.EE
+.RE
+.PP
+Look for broken numbers in a checkpoint just made:
+.PP
+.RS
+.EX
+tenskit check \-\-data checkpoint/
+.EE
+.RE
+.PP
+Start a server only if its model is sound:
+.PP
+.RS
+.EX
+tenskit check \-q model.gguf && start\-server model.gguf
+.EE
+.RE
+.PP
+See what a message means:
+.PP
+.RS
+.EX
+tenskit check \-\-explain cut\-off
+.EE
+.RE
+.SH NOTES
+A sound file can still hold a poor model.
+.B check
+looks at the file and not at what the model says.
+.PP
+A hash that matches says that the file is what was downloaded, and not that it is the newest version.
+.SH SEE ALSO
+.BR tenskit (1),
+.BR tenskit\-checks (7),
+.BR tenskit\-diff (1),
+.BR tenskit\-hash (1),
+.BR tenskit\-info (1),
+.BR tenskit\-output (7),
+.BR sha256sum (1)

@@ -1,0 +1,126 @@
+.TH TENSKIT\-CAT 1 "2026-12-28" "tenskit 0.5.0" "User Commands"
+.SH NAME
+tenskit\-cat \- print the values of a tensor
+.SH SYNOPSIS
+.B tenskit cat
+.RI [ OPTION ]...
+.I MODEL TENSOR
+.SH DESCRIPTION
+Prints the values of one tensor, a row on each line with a tab between them.
+Quantized formats are unpacked.
+Each number has as many digits as it takes to give the same value when read back.
+.PP
+A row is what the last dimension of the shape holds, as
+.BR tenskit\-ls (1)
+prints it: a tensor of shape 8x2048 has 8 rows of 2048 values, and one of shape 2048 has one row.
+Rows are numbered from 0, through all the other dimensions if there are several.
+.PP
+On a terminal only a part is shown: a heading, the first 10 rows with their numbers, and of each row its first and last
+three values.
+Of a single row, the first 60 values are shown, six on a line that begins with the place of the first.
+.PP
+.I MODEL
+is a file, a Hugging Face model directory, the first part of a split model, or the name of a model on this machine.
+.I TENSOR
+is the name of a tensor, or a pattern that only one name matches.
+.SH OPTIONS
+.TP
+.BR \-n ", " \-\-lines " \fICOUNT\fR"
+Take only the first
+.I COUNT
+rows.
+.TP
+.BI \-\-rows " LIST"
+Take only these rows, in the order given, such as
+.BR 0\-3,7 .
+.TP
+.BR \-a ", " \-\-all
+Print every value, also on a terminal.
+.TP
+.B \-\-npy
+Write a NumPy file, which holds the values with their format and shape.
+With
+.B \-n
+or
+.B \-\-rows
+the shape is the number of rows and their length.
+.TP
+.B \-\-binary
+Write the values alone, without a heading.
+.TP
+.B \-\-table
+Lay the output out as on a terminal, even in a pipe.
+.TP
+.B \-\-single
+Read only the file given, not the other parts of a split model.
+.TP
+.BR \-v ", " \-\-verbose
+Show every warning, not only the first few.
+.TP
+.BR \-h ", " \-\-help
+Show help: short with
+.BR \-h ,
+longer with
+.BR \-\-help .
+.TP
+.BR \-V ", " \-\-version
+Show the version.
+.SH EXIT STATUS
+.TP
+.B 0
+Done.
+.TP
+.B 1
+There is no such tensor or row.
+.TP
+.B 2
+An error: a file could not be read, several tensors match, or the command line was wrong.
+.SH EXAMPLES
+Look at a tensor:
+.PP
+.RS
+.EX
+tenskit cat model.gguf blk.0.attn_norm.weight
+.EE
+.RE
+.PP
+Take the embedding of token 1000 of a quantized model into Python:
+.PP
+.RS
+.EX
+tenskit cat \-\-npy \-\-rows 1000 model.gguf token_embd.weight > row.npy
+python3 \-c 'import numpy; print(numpy.load("row.npy"))'
+.EE
+.RE
+.PP
+Print the five largest values:
+.PP
+.RS
+.EX
+tenskit cat model.gguf output_norm.weight | tr '\et' '\en' | sort \-gr | head \-n 5
+.EE
+.RE
+.SH NOTES
+With
+.B \-\-npy
+and
+.BR \-\-binary ,
+values are little-endian.
+F32, F64, whole numbers and true or false are written as they are in the file.
+Every other format is written as 32-bit floats, which hold all its values exactly.
+.PP
+Both need a file or a pipe to write to.
+Windows PowerShell, and PowerShell before 7.4, change binary data that goes through
+.B >
+or
+.BR | ;
+use
+.B cmd
+there.
+.PP
+Complex numbers (C64) cannot be printed.
+.SH SEE ALSO
+.BR tenskit (1),
+.BR tenskit\-ls (1),
+.BR tenskit\-stats (1),
+.BR tenskit\-output (7)

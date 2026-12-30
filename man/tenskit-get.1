@@ -1,0 +1,173 @@
+.TH TENSKIT\-GET 1 "2026-12-28" "tenskit 0.5.0" "User Commands"
+.SH NAME
+tenskit\-get \- print a metadata value, or the chat template
+.SH SYNOPSIS
+.B tenskit get
+.RI [ OPTION ]...
+.I MODEL
+.RI [ KEY ]...
+.br
+.B tenskit get
+.RI [ OPTION ]...
+.BR \-\-chat\-template [ =\fINAME\fR ]
+.I MODEL
+.SH DESCRIPTION
+With no
+.IR KEY ,
+lists every metadata key with its type and value.
+Long lists are shown by their length, and on a terminal long text is cut.
+.PP
+With one
+.IR KEY ,
+prints its value whole, and nothing else.
+A list has one item on each line; in an item, a line break is written
+.B \en
+and a backslash
+.BR \e\e .
+.PP
+With several, or with a shell pattern such as
+.BR '*.block_count' ,
+each line has the key, a tab and the value.
+.PP
+.I MODEL
+is a file, a Hugging Face model directory, the first part of a split model, or the name of a model on this machine.
+.BR tenskit (1)
+says more under
+.BR "NAMING A MODEL" .
+.PP
+The keys of a GGUF file are its own.
+Those of a safetensors file are the ones in its free text,
+.BR __metadata__ .
+Those of a model directory are the settings in its
+.IR config.json ,
+with dots for nesting:
+.BR text_config.hidden_size .
+.SH OPTIONS
+.TP
+.BR \-\-chat\-template [ =\fINAME\fR ]
+Print the chat template: the text that says how a conversation is written out for the model.
+Some models have more than one;
+.I NAME
+chooses, and
+.B default
+is taken if it is not given.
+In a pipe or a file the text is exact, with no line break added at its end.
+.TP
+.B \-\-raw
+Print text exactly as it is, on a terminal too: nothing is escaped, and no line break is added.
+Do not use it on a terminal with a file you do not trust.
+.TP
+.B \-\-single
+Read only the file given, not the other parts of a split model.
+.TP
+.B \-\-online
+Allow going online for this run, to read the start of a file at an address.
+It does not overrule the setting
+.BR never .
+.TP
+.B \-\-offline
+Do not go online in this run.
+.BR tenskit (1)
+says more under
+.BR "GOING ONLINE" .
+.TP
+.BR \-v ", " \-\-verbose
+Show every warning about the files.
+Without it, only the first three are shown.
+.TP
+.B \-\-json
+Print one JSON document.
+.BR tenskit\-output (7)
+describes it.
+.TP
+.B \-\-human
+Print readable sizes, such as
+.BR "762 MiB" ,
+even in a pipe.
+.TP
+.B \-\-bytes
+Print exact sizes, even on a terminal.
+.TP
+.B \-\-table
+Lay the output out as on a terminal, even in a pipe.
+Useful with
+.BR less (1).
+.TP
+.BI \-\-color= WHEN
+Use bold text
+.BR auto ,
+.B always
+or
+.BR never .
+With
+.BR auto ,
+the default, it is used on a terminal unless
+.B NO_COLOR
+is set.
+.TP
+.BR \-q ", " \-\-quiet
+Print no results; only set the exit status.
+.TP
+.BR \-h ", " \-\-help
+Show help: short with
+.BR \-h ,
+longer with
+.BR \-\-help .
+.TP
+.BR \-V ", " \-\-version
+Show the version.
+
+.SH EXIT STATUS
+.TP
+.B 0
+Every key was found.
+.TP
+.B 1
+A key, or the chat template, is not there.
+.TP
+.B 2
+An error.
+.SH EXAMPLES
+Print how long a text the model was made for:
+.PP
+.RS
+.EX
+tenskit get model.gguf llama.context_length
+.EE
+.RE
+.PP
+Save the chat template:
+.PP
+.RS
+.EX
+tenskit get \-\-chat\-template model.gguf > template.jinja
+.EE
+.RE
+.PP
+See what changed in it between two versions of a model:
+.PP
+.RS
+.EX
+diff <(tenskit get \-\-chat\-template old.gguf) <(tenskit get \-\-chat\-template new.gguf)
+.EE
+.RE
+.PP
+Look a word up in the vocabulary, counting from 0:
+.PP
+.RS
+.EX
+tenskit get model.gguf tokenizer.ggml.tokens | grep \-n hello | awk \-F: '{print $1 \- 1 ": " $2}'
+.EE
+.RE
+.SH NOTES
+In a model directory, a template in a file of its own
+.RI ( chat_template.jinja ,
+or one in
+.IR additional_chat_templates )
+is taken before one in
+.IR tokenizer_config.json ,
+as the transformers library does.
+.SH SEE ALSO
+.BR tenskit (1),
+.BR tenskit\-info (1),
+.BR tenskit\-output (7)

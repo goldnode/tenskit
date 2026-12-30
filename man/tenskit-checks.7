@@ -1,0 +1,220 @@
+.TH TENSKIT\-CHECKS 7 "2026-12-28" "tenskit 0.5.0" "Miscellaneous"
+.SH NAME
+tenskit\-checks \- the rules tenskit check names
+.SH DESCRIPTION
+Each fault
+.BR tenskit\-check (1)
+finds has the name of a rule.
+This page says what each rule asks of a file, and what to do about a file that breaks it.
+.BI "tenskit check \-\-explain " RULE
+prints one of them.
+.PP
+A rule keeps its name from version to version, so a script can look for it.
+.SH FILES AS A WHOLE
+.TP
+.B not\-a\-model
+The file is a GGUF or safetensors file, whatever its name says.
+.br
+The message says what it probably is instead. A Git LFS pointer is fetched with "git lfs pull"; a web page often means that the site wanted you to log in.
+.TP
+.B cut\-off
+The file is as long as its header says.
+.br
+The download stopped early. Download it again, or let the program that fetched it go on.
+.TP
+.B extra\-data
+Nothing follows the last tensor.
+.br
+Programs do not look at what follows, so the model may well work. Two downloads joined into one file can be the cause.
+.TP
+.B unfinished\-download
+No download of the file is still under way.
+.br
+A download program keeps a file of its own beside this one until it has finished. Let it go on, or download the file again.
+.TP
+.B missing\-part
+Every part of a split model is there.
+.br
+Download the missing file.
+.TP
+.B parts\-do\-not\-fit
+The parts of a split model belong together.
+.br
+Files of different models or versions may have been mixed. Download all the parts again.
+.TP
+.B missing\-tensor
+Every tensor the index of a model directory lists is in one of its files.
+.br
+The index and the files are of different versions. Download the directory again.
+.TP
+.B index\-differs
+The index of a model directory names the file each tensor is in.
+.br
+Some programs go by the index and will not find the tensor. Download the directory again.
+.TP
+.B bad\-json
+The settings files of a model directory are JSON.
+.br
+Download the file again.
+.TP
+.B hash\-differs
+The contents are the ones the hash was made from.
+.br
+The file was damaged or changed after it was downloaded, or is another version. Download it again unless you changed it yourself.
+.TP
+.B no\-recorded\-hash
+\-\-hash finds a hash that was recorded when the file was downloaded.
+.br
+The contents were not compared. Find the SHA\-256 on the site the file came from, and give it with \-\-sha256.
+.TP
+.B unusual
+The file holds something few files do.
+It breaks no rule.
+.SH WEIGHTS
+Found with
+.BR "tenskit check \-\-data" .
+.TP
+.B nan\-values
+Every weight is a number.
+.br
+A model with such a weight gives nonsense or nothing. If it was downloaded, compare its hash; if you made it, look for the step that divided by zero or ran out of range.
+.TP
+.B infinite\-values
+Every weight is finite.
+.br
+Converting large numbers to F16, which ends at 65504, is a common cause: BF16 has the range of F32. A tensor that is a mask and not a weight may hold infinities on purpose.
+.TP
+.B constant\-tensor
+The values of a matrix are not all the same.
+.br
+Some models have an unused matrix of zeros on purpose. Otherwise a part of the file was never written: compare its hash.
+.TP
+.B zero\-gap
+No tensor has a long run of zero bytes in it.
+.br
+A download that lost a piece looks like this: compare its hash. Unused rows of a token table, and models made sparse on purpose, look the same and are sound.
+.SH GGUF FILES
+A file that breaks one of these was made wrongly or has been damaged.
+If its size is right, compare its hash, and then ask whoever made it.
+.TP
+.B gguf\-magic
+The file begins with the four bytes "GGUF".
+.TP
+.B gguf\-version
+The version is 2 or 3 (version 1 has 32\-bit counts and no reader today).
+.TP
+.B gguf\-length\-fits
+Every count and length fits in what is left of the file.
+.TP
+.B gguf\-value\-type
+A metadata value's type, and an array's element type, is one of GGUF's 13 value types.
+.TP
+.B gguf\-no\-nested\-arrays
+An array's elements are not arrays themselves (ggml refuses them).
+.TP
+.B gguf\-unique\-names
+No metadata key and no tensor name appears twice.
+.TP
+.B gguf\-no\-nul\-in\-names
+No metadata key and no tensor name contains the byte 0 (a string value may).
+.TP
+.B gguf\-bool
+A BOOL value is the byte 0 or 1.
+.TP
+.B gguf\-alignment
+General.alignment, when present, is a UINT32 and a power of two.
+.TP
+.B gguf\-alignment\-of\-8
+General.alignment is a multiple of 8.
+.TP
+.B gguf\-name\-length
+A tensor's name is shorter than 64 bytes (ggml's limit).
+.TP
+.B gguf\-dimensions
+A tensor has at most 4 dimensions (ggml's limit), and its element count and byte size fit in a signed 64\-bit number.
+.TP
+.B gguf\-lenient\-limits
+Even a lenient read takes tensor names of at most 1024 bytes, at most 8 dimensions, and arrays inside arrays at most 8 deep (this library's own limits).
+.TP
+.B gguf\-no\-zero\-dimensions
+A tensor has at least one dimension (a scalar is stored as one dimension of size 1).
+.TP
+.B gguf\-tensor\-type
+A tensor's type code is one that ggml has, and not one it has removed.
+.TP
+.B gguf\-whole\-blocks
+The innermost dimension of a tensor in a block format is a whole number of blocks.
+.TP
+.B gguf\-offset\-aligned
+Every tensor's offset is a multiple of the file's alignment.
+.TP
+.B gguf\-offsets\-in\-order
+The tensors' data lies in the order of their entries, each straight after the one before, padded to the alignment (ggml requires it).
+.TP
+.B gguf\-data\-in\-file
+The data section begins inside the file, and every tensor's bytes lie inside it.
+.TP
+.B gguf\-zero\-padding
+Padding bytes are zero.
+.TP
+.B gguf\-general\-keys
+General.architecture is present, and general.quantization_version when a tensor is quantised.
+.TP
+.B gguf\-orig\-shape
+The key "<tensor name>.orig_shape", when present, is an array of integers whose product is the tensor's element count (this library's own convention, for shapes GGUF cannot store).
+.SH SAFETENSORS FILES
+The same is true of these.
+.TP
+.B safetensors\-length\-prefix
+The file is at least 8 bytes long: the header's length comes first.
+.TP
+.B safetensors\-header\-limit
+The header is at most 100,000,000 bytes long.
+.TP
+.B safetensors\-raised\-limit
+A header above 100,000,000 bytes is read only when the caller raises the limit; other readers refuse it.
+.TP
+.B safetensors\-header\-in\-file
+The header lies inside the file.
+.TP
+.B safetensors\-header\-aligned
+The header's length is a multiple of 8, so that the data after it is aligned.
+.TP
+.B safetensors\-header\-json
+The header is UTF\-8 text and a JSON object of the format's shape.
+.TP
+.B safetensors\-header\-brace
+The header begins with "{".
+.TP
+.B safetensors\-header\-padding
+Only spaces follow the header's JSON value.
+.TP
+.B safetensors\-unique\-keys
+No key appears twice in an object of the header.
+.TP
+.B safetensors\-dtype
+A tensor's dtype is one of the format's names.
+.TP
+.B safetensors\-metadata\-strings
+__metadata__ is an object whose values are strings (or null, for none).
+.TP
+.B safetensors\-range\-ordered
+A tensor's data does not end before it begins.
+.TP
+.B safetensors\-size\-fits
+Shape products and byte sizes do not overflow.
+.TP
+.B safetensors\-whole\-bytes
+A tensor's elements make a whole number of bytes.
+.TP
+.B safetensors\-size\-matches
+A tensor's byte range is exactly as long as its shape and dtype say.
+.TP
+.B safetensors\-data\-tiles
+The tensors' byte ranges, taken in order, cover the data exactly: inside it, no holes, no overlaps.
+.TP
+.B safetensors\-no\-trailing\-bytes
+The file ends where the last tensor's data ends.
+.SH SEE ALSO
+.BR tenskit (1),
+.BR tenskit\-check (1)

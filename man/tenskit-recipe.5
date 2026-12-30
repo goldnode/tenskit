@@ -1,0 +1,74 @@
+.TH TENSKIT\-RECIPE 5 "2026-12-30" "tenskit 0.5.0" "File Formats"
+.SH NAME
+tenskit\-recipe \- the mix of number formats of a GGUF file
+.SH DESCRIPTION
+A recipe is a text file that says which number format each tensor of a GGUF file has.
+.BR tenskit\-recipe (1)
+reads one from a file, and
+.B tenspile
+makes a file by one.
+It has one rule on each line:
+.PP
+.RS
+.EX
+# A mix for a small model
+default = Q4_K
+token_embd = Q6_K
+attn_v = Q6_K
+ffn_down @ 0\-1,14\-15 = Q6_K
+file_type = Q4_K_M
+.EE
+.RE
+.PP
+Empty lines do not matter, nor does anything after a
+.BR # .
+.TP
+.BI "default = " FORMAT
+The format of every tensor that no rule names.
+.TP
+.IB KIND " = " FORMAT
+The format of a kind of tensor, wherever it is.
+.TP
+.IB KIND " @ " LAYERS " = " FORMAT
+The format of a kind of tensor in some layers: numbers and ranges, separated by commas.
+.TP
+.BI "file_type = " NAME
+The name the file gives its mix, in
+.BR general.file_type .
+It decides nothing about the tensors.
+.PP
+A tensor's kind is its name without
+.BI blk. N .
+in front and
+.B .weight
+at the end:
+.B blk.3.ffn_down.weight
+is the kind
+.B ffn_down
+in layer 3, and
+.B token_embd.weight
+is the kind
+.BR token_embd ,
+in no layer.
+.PP
+.B The first rule that names a tensor decides,
+so a rule for some layers comes before the rule for the others.
+The place of
+.B default
+does not matter.
+.PP
+A format has the name GGUF gives it:
+.BR F32 ,
+.BR F16 ,
+.BR BF16 ,
+.BR Q8_0 ,
+.BR Q6_K ,
+.BR IQ4_XS
+and so on.
+.PP
+Tensors of one dimension are not described, and stay in F32.
+.SH SEE ALSO
+.BR tenskit\-recipe (1),
+.BR tenskit\-ls (1)
+.PP
+tenspile: https://github.com/goldnode/tenspile

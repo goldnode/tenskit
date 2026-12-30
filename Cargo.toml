@@ -1,0 +1,55 @@
+[package]
+name = "tenskit"
+version = "0.5.0"
+edition = "2024"
+rust-version = "1.99"
+description = "Command-line tools for looking into tensor files: GGUF, safetensors and Hugging Face model directories."
+license = "MIT OR Apache-2.0"
+authors = ["Nick Reynolds (goldnode)"]
+repository = "https://github.com/goldnode/tenskit"
+keywords = ["gguf", "safetensors", "tensor", "llm", "cli"]
+categories = ["command-line-utilities", "science"]
+readme = "README.md"
+exclude = ["/.github", "/packaging", "/pyproject.toml", "/tools"]
+
+[dependencies]
+# Reading GGUF files, safetensors files and Hugging Face directories.
+tensformats = "0.4.1"
+# The number formats: their names and sizes. Raised together with tensformats, so that a build holds one version of it.
+tensmath = "0.2.0"
+# Finding a model on this machine by the name people use for it.
+tenstag = "0.12.1"
+# The command line, and the completions made from it.
+clap = { version = "4", features = ["derive", "wrap_help"] }
+clap_complete = "4"
+# Tensor name patterns.
+regex = { version = "1", default-features = false, features = ["std", "unicode-case", "unicode-perl"] }
+# --json, and config.json. preserve_order: keys are shown in the order the file has them.
+serde = "1"
+serde_json = { version = "1", features = ["preserve_order"] }
+
+# Reading the start of a file on a web site. With ring's cryptography, which needs only a C compiler to build, where ureq's own
+# choice needs CMake too.
+ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+
+# The settings file.
+toml = { version = "0.9", default-features = false, features = ["parse", "display", "serde", "std"] }
+
+# The hashes files are known by on the sites they come from: SHA-256, and Git's.
+sha1 = "0.10"
+sha2 = "0.10"
+
+[profile.release]
+# One small program that starts quickly: worth a slower build.
+lto = true
+codegen-units = 1
+strip = true
+
+[lints.rust]
+missing_docs = "deny"
+unsafe_code = "forbid"
+
+[lints.clippy]
+missing_errors_doc = "warn"
+missing_panics_doc = "warn"

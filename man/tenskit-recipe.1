@@ -1,0 +1,110 @@
+.TH TENSKIT\-RECIPE 1 "2026-12-30" "tenskit 0.5.0" "User Commands"
+.SH NAME
+tenskit\-recipe \- print the mix of number formats in a GGUF file
+.SH SYNOPSIS
+.B tenskit recipe
+.RI [ OPTION ]...
+.I MODEL
+.SH DESCRIPTION
+Prints which tensors of a GGUF file are in which number format, as a short text called a recipe.
+.BR tenskit\-recipe (5)
+describes its form.
+.B tenspile
+makes GGUF files by such a recipe, from the original model.
+.PP
+.I MODEL
+is a file, a Hugging Face model directory, the first part of a split model, or the name of a model on this machine.
+.BR tenskit (1)
+says more under
+.BR "NAMING A MODEL" .
+.PP
+Tensors of one dimension, such as norms and biases, are left out: they stay in F32 whatever the mix.
+Every other tensor is described exactly; if one cannot be, that is an error.
+.SH OPTIONS
+.TP
+.B \-\-single
+Read only the file given, not the other parts of a split model.
+.TP
+.B \-\-online
+Allow going online for this run, to read the start of a file at an address.
+It does not overrule the setting
+.BR never .
+.TP
+.B \-\-offline
+Do not go online in this run.
+.BR tenskit (1)
+says more under
+.BR "GOING ONLINE" .
+.TP
+.BR \-v ", " \-\-verbose
+Show every warning about the files.
+Without it, only the first three are shown.
+.TP
+.BR \-h ", " \-\-help
+Show help: short with
+.BR \-h ,
+longer with
+.BR \-\-help .
+.TP
+.BR \-V ", " \-\-version
+Show the version.
+
+.SH EXIT STATUS
+.TP
+.B 0
+The recipe was printed.
+.TP
+.B 2
+An error: the file could not be read, is not GGUF, or has a tensor that a recipe cannot describe.
+.SH EXAMPLES
+Keep the mix of a file:
+.PP
+.RS
+.EX
+tenskit recipe model.gguf > mix.recipe
+.EE
+.RE
+.PP
+See how two files of the same model were mixed:
+.PP
+.RS
+.EX
+diff <(tenskit recipe a.gguf) <(tenskit recipe b.gguf)
+.EE
+.RE
+.PP
+Make a file with the same mix from the original model, with
+.BR tenspile :
+.PP
+.RS
+.EX
+tenspile make mix.recipe ORG/NAME mine.gguf
+.EE
+.RE
+.PP
+Print only the rules, without comments:
+.PP
+.RS
+.EX
+tenskit recipe model.gguf | grep \-v '^#'
+.EE
+.RE
+.SH NOTES
+A recipe holds the mix and nothing else.
+The original weights, the importance matrix and the program that made the file also decide what is in it, so making a file
+by the same recipe does not give the same file.
+.PP
+The layers of some models, such as the small Gemma 4 ones, use the keys and values of an earlier layer.
+Their own
+.B attn_k
+and
+.B attn_v
+are in the file but not used, and
+.B tenspile
+writes those in Q4_0 whatever the recipe says.
+.SH SEE ALSO
+.BR tenskit (1),
+.BR tenskit\-ls (1),
+.BR tenskit\-recipe (5)
+.PP
+tenspile: https://github.com/goldnode/tenspile

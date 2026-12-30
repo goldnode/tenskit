@@ -1,0 +1,143 @@
+.TH TENSKIT\-INFO 1 "2026-12-28" "tenskit 0.5.0" "User Commands"
+.SH NAME
+tenskit\-info, tensinfo \- say what a model is
+.SH SYNOPSIS
+.B tenskit info
+.RI [ OPTION ]...
+.IR MODEL ...
+.SH DESCRIPTION
+Shows each model's size, architecture, number formats, tokenizer, chat template and licence.
+A line is left out when the model does not say, and nothing is guessed from a file's name.
+.PP
+.I MODEL
+is a file, a Hugging Face model directory, the first part of a split model, or the name of a model on this machine.
+.BR tenskit (1)
+says more under
+.BR "NAMING A MODEL" .
+.PP
+Only the start of a file is needed, so one whose download stopped can be looked at too, with a warning that says how much
+is missing.
+.PP
+A model that cannot be read does not stop the others: they are shown, and the errors come last.
+.SH OPTIONS
+.TP
+.BR \-1 ", " \-\-oneline
+Print one line for each model: its path, architecture, number of parameters, type, bits per weight and size.
+.TP
+.BR \-m ", " \-\-metadata
+Also list every metadata key, with long values cut.
+With
+.BR \-\-json ,
+they are given whole.
+.TP
+.B \-\-single
+Read only the file given, not the other parts of a split model.
+.TP
+.B \-\-online
+Allow going online for this run, to read the start of a file at an address.
+It does not overrule the setting
+.BR never .
+.TP
+.B \-\-offline
+Do not go online in this run.
+.BR tenskit (1)
+says more under
+.BR "GOING ONLINE" .
+.TP
+.BR \-v ", " \-\-verbose
+Show every warning about the files.
+Without it, only the first three are shown.
+.TP
+.B \-\-json
+Print one JSON document.
+.BR tenskit\-output (7)
+describes it.
+.TP
+.B \-\-human
+Print readable sizes, such as
+.BR "762 MiB" ,
+even in a pipe.
+.TP
+.B \-\-bytes
+Print exact sizes, even on a terminal.
+.TP
+.B \-\-table
+Lay the output out as on a terminal, even in a pipe.
+Useful with
+.BR less (1).
+.TP
+.BI \-\-color= WHEN
+Use bold text
+.BR auto ,
+.B always
+or
+.BR never .
+With
+.BR auto ,
+the default, it is used on a terminal unless
+.B NO_COLOR
+is set.
+.TP
+.BR \-q ", " \-\-quiet
+Print no results; only set the exit status.
+.TP
+.BR \-h ", " \-\-help
+Show help: short with
+.BR \-h ,
+longer with
+.BR \-\-help .
+.TP
+.BR \-V ", " \-\-version
+Show the version.
+
+.SH EXIT STATUS
+.TP
+.B 0
+Every model was read.
+.TP
+.B 2
+One or more could not be read.
+.SH EXAMPLES
+See what a file is:
+.PP
+.RS
+.EX
+tenskit info model.gguf
+.EE
+.RE
+.PP
+List a folder of models, the largest last:
+.PP
+.RS
+.EX
+tenskit info \-1 *.gguf | sort \-t "$(printf '\et')" \-k 6 \-n
+.EE
+.RE
+.PP
+Take one fact in a script:
+.PP
+.RS
+.EX
+tenskit info \-\-json model.gguf | jq '.models[0].context_length'
+.EE
+.RE
+.SH NOTES
+.B Bits per weight
+is worked out from the tensors themselves.
+.B File type
+is what the file's maker called the mix; the tensors can differ from it.
+The line
+.B Types
+shows what they are, by share of the bytes, or by number of tensors when the file has a format whose size is not known.
+.PP
+Some model directories hold weights packed by a method such as GPTQ or bitsandbytes.
+Several weights then share one stored value, so the number of parameters cannot be counted from the tensors, and the
+number of stored values is shown instead.
+.PP
+An importance matrix is a measurement of which weights matter most, used when a file is quantized.
+It is mentioned when the file records that one was used.
+.SH SEE ALSO
+.BR tenskit (1),
+.BR tenskit\-get (1),
+.BR tenskit\-ls (1),
+.BR tenskit\-output (7)

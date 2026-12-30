@@ -1,0 +1,200 @@
+.TH TENSKIT\-LS 1 "2026-12-28" "tenskit 0.5.0" "User Commands"
+.SH NAME
+tenskit\-ls, tensls \- list a model's tensors
+.SH SYNOPSIS
+.B tenskit ls
+.RI [ OPTION ]...
+.I MODEL
+.RI [ PATTERN ]...
+.SH DESCRIPTION
+Lists the tensors of a model with their number format, shape and size, in the order of the file.
+.PP
+.I MODEL
+is a file, a Hugging Face model directory, the first part of a split model, or the name of a model on this machine.
+.BR tenskit (1)
+says more under
+.BR "NAMING A MODEL" .
+.PP
+A file whose download stopped is listed as it should be, with a warning that says what is missing.
+A number format that tenskit does not know is shown by the name or number it has, and the size as
+.BR \- .
+.PP
+With one or more
+.IR PATTERN s,
+only tensors whose name matches one of them are listed.
+A pattern is a shell pattern for the whole name, so quote it:
+.B *
+is any text,
+.B ?
+any character,
+.B [a\-c]
+one of a set, and
+.B {q,v}
+one of a list.
+.B {0\-15}
+is any number from 0 to 15.
+.PP
+Shapes have the outermost dimension first, as PyTorch and safetensors write them.
+Tools made for GGUF usually print them the other way round.
+.SH OPTIONS
+.TP
+.BR \-l ", " \-\-long
+Also show the number of values, bits per weight, where the data begins in the file and, for a split model, which file it
+is in.
+.TP
+.BR \-f ", " \-\-fold
+Show tensors that differ only in the number of their layer as one line, with a count.
+The numbers are written so that the name is a pattern for the same tensors, such as
+.BR blk.{0\-3,7}.ffn_down.weight .
+Offsets are left out, since each layer has its own.
+.TP
+.BI \-\-columns " LIST"
+Show these columns, separated by commas:
+.BR name ,
+.BR type ,
+.BR shape ,
+.BR size ,
+.BR params ,
+.BR bits ,
+.BR offset ,
+.BR file .
+.TP
+.BI \-\-sort " KEY"
+Sort by
+.B name
+(layer 2 before layer 10),
+.BR size ,
+.B type
+or
+.BR offset .
+.TP
+.BR \-r ", " \-\-reverse
+Reverse the order.
+.TP
+.B \-\-total
+Add a last line with the number of tensors, of values and of bytes.
+.TP
+.BI \-\-blocks " LIST"
+Only tensors of these layers, such as
+.BR 0\-3,31 .
+A tensor's layer is the first number in its name.
+.TP
+.BI \-\-type " PATTERN"
+Only tensors in these number formats, such as
+.BR 'Q4*' .
+Case does not matter.
+May be given more than once.
+.TP
+.BR \-E ", " \-\-regex
+Take each
+.I PATTERN
+as a regular expression, which may match anywhere in the name.
+.TP
+.B \-\-single
+Read only the file given, not the other parts of a split model.
+.TP
+.B \-\-online
+Allow going online for this run, to read the start of a file at an address.
+It does not overrule the setting
+.BR never .
+.TP
+.B \-\-offline
+Do not go online in this run.
+.BR tenskit (1)
+says more under
+.BR "GOING ONLINE" .
+.TP
+.BR \-v ", " \-\-verbose
+Show every warning about the files.
+Without it, only the first three are shown.
+.TP
+.B \-\-json
+Print one JSON document.
+.BR tenskit\-output (7)
+describes it.
+.TP
+.B \-\-human
+Print readable sizes, such as
+.BR "762 MiB" ,
+even in a pipe.
+.TP
+.B \-\-bytes
+Print exact sizes, even on a terminal.
+.TP
+.B \-\-table
+Lay the output out as on a terminal, even in a pipe.
+Useful with
+.BR less (1).
+.TP
+.BI \-\-color= WHEN
+Use bold text
+.BR auto ,
+.B always
+or
+.BR never .
+With
+.BR auto ,
+the default, it is used on a terminal unless
+.B NO_COLOR
+is set.
+.TP
+.BR \-q ", " \-\-quiet
+Print no results; only set the exit status.
+.TP
+.BR \-h ", " \-\-help
+Show help: short with
+.BR \-h ,
+longer with
+.BR \-\-help .
+.TP
+.BR \-V ", " \-\-version
+Show the version.
+
+.SH EXIT STATUS
+.TP
+.B 0
+At least one tensor was listed.
+.TP
+.B 1
+No tensor matched.
+.TP
+.B 2
+An error.
+.SH EXAMPLES
+See how a model is made up:
+.PP
+.RS
+.EX
+tenskit ls \-\-fold model.gguf
+.EE
+.RE
+.PP
+Find the ten largest tensors:
+.PP
+.RS
+.EX
+tenskit ls \-\-sort size \-r model.gguf | head
+.EE
+.RE
+.PP
+See which layers have more bits than the others:
+.PP
+.RS
+.EX
+tenskit ls \-\-fold model.gguf 'blk.*.ffn_down.weight'
+.EE
+.RE
+.PP
+Find out in a script whether a model has any tensor in BF16:
+.PP
+.RS
+.EX
+if tenskit ls \-q \-\-type BF16 model.gguf; then echo yes; fi
+.EE
+.RE
+.SH SEE ALSO
+.BR tenskit (1),
+.BR tenskit\-info (1),
+.BR tenskit\-recipe (1),
+.BR tenskit\-output (7),
+.BR glob (7)

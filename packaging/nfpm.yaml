@@ -1,0 +1,106 @@
+# The Linux packages, a .deb and an .rpm from this one description, made by nfpm through packaging/package.sh, which
+# sets ARCH (amd64 or arm64) and VERSION and puts what `make install` installs in target/package/.
+#
+# The binary is the release archive's own: built in a manylinux container, it needs glibc 2.17 or later and libgcc_s,
+# nothing else, so one package of each kind fits every distribution the repository serves.
+name: tenskit
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+release: 1
+section: utils
+priority: optional
+maintainer: Nick Reynolds <pkgs@goldnode.org>
+description: |
+  Look into tensor files: GGUF, safetensors and Hugging Face models
+  tenskit says what a model file is, lists its tensors and metadata, checks
+  whether it is whole and as downloaded, and compares two models, also between
+  number formats. It never changes a model.
+homepage: https://github.com/goldnode/tenskit
+license: MIT OR Apache-2.0
+
+# Debian and Ubuntu name the packages; rpm names the libraries themselves, which reads the same on Fedora, RHEL and
+# openSUSE (whose packages are named differently).
+overrides:
+  deb:
+    depends:
+      - libc6 (>= 2.17)
+      - libgcc-s1
+  rpm:
+    depends:
+      - libc.so.6()(64bit)
+      - libgcc_s.so.1()(64bit)
+
+contents:
+  - src: target/package/bin/tenskit
+    dst: /usr/bin/tenskit
+    file_info: {mode: 0755}
+  # The short names: `tensls` runs `tenskit ls`.
+  - {src: tenskit, dst: /usr/bin/tenscheck, type: symlink}
+  - {src: tenskit, dst: /usr/bin/tensdiff, type: symlink}
+  - {src: tenskit, dst: /usr/bin/tensinfo, type: symlink}
+  - {src: tenskit, dst: /usr/bin/tensls, type: symlink}
+
+  - src: target/package/share/man/man1/*.gz
+    dst: /usr/share/man/man1/
+    file_info: {mode: 0644}
+  - src: target/package/share/man/man5/*.gz
+    dst: /usr/share/man/man5/
+    file_info: {mode: 0644}
+  - src: target/package/share/man/man7/*.gz
+    dst: /usr/share/man/man7/
+    file_info: {mode: 0644}
+
+  - src: target/package/share/bash-completion/completions/tenskit
+    dst: /usr/share/bash-completion/completions/tenskit
+    file_info: {mode: 0644}
+  - src: target/package/share/fish/vendor_completions.d/tenskit.fish
+    dst: /usr/share/fish/vendor_completions.d/tenskit.fish
+    file_info: {mode: 0644}
+  # Debian's zsh looks for packages' completions in a folder of its own.
+  - src: target/package/share/zsh/site-functions/_tenskit
+    dst: /usr/share/zsh/vendor-completions/_tenskit
+    packager: deb
+    file_info: {mode: 0644}
+  - src: target/package/share/zsh/site-functions/_tenskit
+    dst: /usr/share/zsh/site-functions/_tenskit
+    packager: rpm
+    file_info: {mode: 0644}
+
+  - src: README.md
+    dst: /usr/share/doc/tenskit/README.md
+    file_info: {mode: 0644}
+  - src: NOTICE.md
+    dst: /usr/share/doc/tenskit/NOTICE.md
+    file_info: {mode: 0644}
+
+  # Each format has its own place for the licences.
+  - src: packaging/copyright
+    dst: /usr/share/doc/tenskit/copyright
+    packager: deb
+    file_info: {mode: 0644}
+  - src: THIRD-PARTY-LICENSES.txt
+    dst: /usr/share/doc/tenskit/THIRD-PARTY-LICENSES.txt
+    packager: deb
+    file_info: {mode: 0644}
+  - src: LICENSE-MIT
+    dst: /usr/share/licenses/tenskit/LICENSE-MIT
+    type: license
+    packager: rpm
+    file_info: {mode: 0644}
+  - src: LICENSE-APACHE
+    dst: /usr/share/licenses/tenskit/LICENSE-APACHE
+    type: license
+    packager: rpm
+    file_info: {mode: 0644}
+  - src: THIRD-PARTY-LICENSES.txt
+    dst: /usr/share/licenses/tenskit/THIRD-PARTY-LICENSES.txt
+    type: license
+    packager: rpm
+    file_info: {mode: 0644}
+
+# gzip, which every distribution's tools read, RHEL 8's included.
+deb:
+  compression: gzip
+rpm:
+  compression: gzip

@@ -1,0 +1,69 @@
+# The check for each push to main and each pull request: `make check` (formatting, the ASCII rule, the manual pages, clippy,
+# the docs and the tests) on Linux; clippy and the tests on Windows.
+#
+# The compiler is the one rust-toolchain.toml names, installed by rustup, which the runners have.
+#
+# macOS only when asked for (Actions, "check", "Run workflow", and the branch): GitHub often has no macOS machine free, and the
+# job is then cancelled after 15 minutes. `make check` is run on a Mac before every release, and release.yml builds and
+# tries the macOS programs.
+name: check
+on:
+  push:
+    # main alone: a release branch is checked by its pull request's run (a run for its push as well was a
+    # second check of the same commit).
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: check-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["macos-latest"]' || '["ubuntu-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: the toolchain of rust-toolchain.toml
+        run: |
+          rustup toolchain install
+          rustc --version
+      - name: groff, for the manual pages
+        if: runner.os == 'Linux'
+        run: command -v groff || { sudo apt-get update -qq && sudo apt-get install -y groff; }
+      - name: make check
+        run: make check
+  windows:
+    # Windows, which make check's shell rules do not run on: clippy and the tests, as make check runs them.
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: the toolchain of rust-toolchain.toml
+        run: |
+          rustup toolchain install
+          rustc --version
+      - name: clippy
+        run: |
+          cargo clippy --all-targets -- -D warnings
+      - name: tests
+        run: |
+          cargo test --no-fail-fast
+  rust-version:
+    # The oldest compiler Cargo.toml's rust-version promises: the tests must pass on it too.
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: the rust-version of Cargo.toml
+        run: |
+          version=$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)
+          rustup toolchain install "$version" --profile minimal
+          cargo "+$version" test
